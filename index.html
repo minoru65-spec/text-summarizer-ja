@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文章要約ツール</title>
+<meta name="claude:search" content="長い日本語の文章を70字・100字・200字や任意の字数にまとめ、内容に合ったメール件名も作る要約ツールです。文章を貼り付けるか、画像やPDFを添付して文字を読み取り、省略したくない語句を指定してから要約します。白いカードを左右に並べた落ち着いた緑色の画面で、処理はすべてブラウザ内で行います。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f2f4f2,#121815);--card:light-dark(#fff,#1b2420);--ink:light-dark(#1f2a24,#e5ece7);
+  --sub:light-dark(#5b6660,#a3b0a8);--line:light-dark(#dfe5e1,#2e3a34);--soft:light-dark(#f1f5f2,#222d28);
+  --green:light-dark(#3a5a48,#5f8f73);--green-ink:light-dark(#2f4d3c,#9fd0b2);--pale:light-dark(#e2efe6,#24382d);
+  --warn:light-dark(#9a4a1c,#f0a273)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip;border-top:4px solid var(--green-ink)}
+main{max-width:1240px;margin:0 auto;padding:40px clamp(16px,4vw,48px) 48px}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.1;margin:8px 0 14px;font-weight:800;letter-spacing:.01em}
+.lead{color:var(--sub);margin:0 0 32px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+.col{display:grid;gap:28px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(20px,3vw,40px);box-shadow:0 4px 18px rgb(0 0 0/.03)}
+.head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.head h2{font-size:22px;margin:0;font-weight:700;flex:1 0 auto;white-space:nowrap}
+.ico{width:40px;height:40px;border-radius:10px;background:var(--pale);color:var(--green-ink);display:grid;place-items:center;font-weight:700;flex:none}
+button{font:inherit;font-weight:700;font-size:15px;color:var(--green-ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover{background:var(--soft)}
+button:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid color-mix(in srgb,var(--green) 55%,transparent);outline-offset:2px}
+button:disabled{color:var(--sub);opacity:.6;cursor:default;background:var(--card)}
+.drop{border:1.5px dashed var(--line);border-radius:14px;padding:18px 20px;background:var(--soft);margin-bottom:22px;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--green);background:var(--pale)}
+.drop .row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.drop small{display:block;color:var(--sub);margin-top:10px;font-size:14px}
+label.chk{display:flex;align-items:center;gap:8px;color:var(--sub);cursor:pointer;min-height:44px}
+label.chk input{width:18px;height:18px;accent-color:var(--green)}
+#prog{margin-top:12px;display:none}
+#prog.on{display:block}
+#prog .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+#prog .bar i{display:block;height:100%;width:0;background:var(--green);transition:width .2s}
+#prog p{margin:6px 0 0;font-size:14px;color:var(--sub)}
+textarea{width:100%;min-height:340px;resize:vertical;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+textarea::placeholder{color:var(--sub)}
+.foot{display:flex;justify-content:space-between;gap:12px;color:var(--sub);font-size:14px;margin-top:12px}
+h3{font-size:17px;margin:0 0 12px;font-weight:700}
+.limits{display:flex;flex-wrap:wrap;gap:10px}
+.limits button[aria-pressed=true]{background:var(--pale);border-color:var(--green);color:var(--green-ink)}
+#count{white-space:nowrap}
+#customBox{display:none;align-items:center;gap:8px;margin-top:12px}
+#customBox.on{display:flex}
+input[type=number],input[type=text]{font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
+input[type=number]{width:110px}
+hr{border:0;border-top:1px solid var(--line);margin:24px 0 16px}
+details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center;gap:8px;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"";border:6px solid transparent;border-left:8px solid currentColor;border-right:0;transition:transform .15s}
+details[open] summary::before{transform:rotate(90deg)}
+details summary span{color:var(--sub);font-weight:500}
+.keep{margin:10px 0 4px}
+.keep p{color:var(--sub);font-size:14px;margin:0 0 10px}
+.keep form{display:flex;gap:8px}
+.keep form input{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding:0;list-style:none}
+.chips li{display:flex;align-items:center;gap:4px;background:var(--pale);color:var(--green-ink);border-radius:999px;padding:2px 4px 2px 14px;font-size:15px}
+.chips li.miss{background:transparent;border:1px dashed var(--warn);color:var(--warn)}
+.chips button{min-height:32px;width:32px;padding:0;border:0;background:transparent;border-radius:50%;color:inherit}
+#go{width:100%;margin-top:22px;min-height:60px;font-size:18px;background:var(--green);color:#fff;border:0;border-radius:10px}
+#go:hover{filter:brightness(1.08)}
+.out{background:var(--soft);border-radius:14px;padding:20px 24px;min-height:110px;white-space:pre-wrap;overflow-wrap:anywhere}
+.out.empty{color:var(--sub)}
+#subject.out{min-height:0}
+.meta{color:var(--sub);font-size:14px;margin-top:8px;min-height:1.5em}
+.note{color:var(--sub);font-size:14px;margin-top:40px}
+#msg{color:var(--warn);font-size:14px;margin:10px 0 0;min-height:0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>文章要約ツール</h1>
+  <p class="lead">長文を指定した文字数にまとめ、内容に合ったメール件名を作成します。</p>
+
+  <div class="grid">
+    <section aria-labelledby="h-src">
+      <div class="head">
+        <span class="ico" aria-hidden="true">文</span>
+        <h2 id="h-src">元のテキスト</h2>
+        <button id="sample" type="button">サンプルを入力</button>
+        <button id="clear" type="button">クリア</button>
+      </div>
+
+      <div class="drop" id="drop">
+        <div class="row">
+          <button id="pick" type="button">画像・PDFを添付</button>
+          <label class="chk"><input type="checkbox" id="vert"> 縦書きの画像・スキャン</label>
+        </div>
+        <small>PNG・JPEG・WebP・PDF（ここにドロップもできます）</small>
+        <input type="file" id="file" accept="image/png,image/jpeg,image/webp,application/pdf,.pdf" multiple hidden>
+        <div id="prog" role="status" aria-live="polite"><div class="bar"><i></i></div><p></p></div>
+      </div>
+
+      <textarea id="src" placeholder="ここに要約したい文章を貼り付けてください。" aria-label="要約したい文章"></textarea>
+      <div class="foot"><span>入力内容はブラウザー内で処理されます。</span><span id="count">0字</span></div>
+    </section>
+
+    <div class="col">
+      <section aria-labelledby="h-set">
+        <div class="head">
+          <span class="ico" aria-hidden="true">≡</span>
+          <h2 id="h-set">要約の設定</h2>
+        </div>
+        <h3>文字数の上限</h3>
+        <div class="limits" id="limits">
+          <button type="button" data-v="70">70字以下</button>
+          <button type="button" data-v="100">100字以下</button>
+          <button type="button" data-v="200">200字以下</button>
+          <button type="button" data-v="custom">字数を指定</button>
+        </div>
+        <div id="customBox"><input type="number" id="custom" min="10" max="5000" step="10" value="150" aria-label="上限の字数"><span>字以下</span></div>
+        <hr>
+        <details id="keepBox">
+          <summary>省略しない内容 <span id="keepN">（0件）</span></summary>
+          <div class="keep">
+            <p>要約に必ず残したい語句（日付・金額・名前など）を追加すると、その語句を含む文を優先して残します。</p>
+            <form id="keepForm">
+              <input type="text" id="keepIn" placeholder="例：11月20日" aria-label="省略しない語句">
+              <button type="submit">追加</button>
+            </form>
+            <ul class="chips" id="chips"></ul>
+          </div>
+        </details>
+        <p id="msg" role="alert"></p>
+        <button id="go" type="button">要約とメール件名を作成</button>
+      </section>
+
+      <section aria-labelledby="h-out">
+        <div class="head">
+          <span class="ico" aria-hidden="true">≡</span>
+          <h2 id="h-out">要約結果</h2>
+          <button type="button" class="copy" data-t="summary" disabled>コピー</button>
+        </div>
+        <div class="out empty" id="summary">ここに要約が表示されます。</div>
+        <div class="meta" id="sumMeta"></div>
+        <hr>
+        <div class="head">
+          <h2 style="font-size:18px">メール件名</h2>
+          <button type="button" class="copy" data-t="subject" disabled>コピー</button>
+        </div>
+        <div class="out empty" id="subject">ここにメール件名が表示されます。</div>
+      </section>
+    </div>
+  </div>
+
+  <p class="note">元の文章から要点を抽出する方式です。句読点や空白も文字数に含まれます。</p>
+</main>
+
+<script src="summarizer.js"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const S = window.Summarizer;
+  // 外部ライブラリ（バージョン固定）
+  const LIB = {
+    tessWorker: 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',
+    tessCore: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0/',
+    tessLang: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/LANG@1.0.0/4.0.0_best_int',
+    pdfWorker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+    pdfCmaps: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
+    pdfFonts: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/',
+  };
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('sumtool.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('sumtool.' + k, JSON.stringify(v)); } catch (e) {} },
+  };
+
+  const SAMPLE = `営業部の皆様
+
+お疲れ様です。総務部の佐藤です。
+
+来月から始まる新しい勤怠管理システムの導入について、ご案内いたします。
+現在使用している紙の出勤簿は、11月30日をもって廃止となります。12月1日からは、社内ポータルの「勤怠管理」メニューから、出勤・退勤の打刻を行っていただくことになります。
+導入にあたり、11月20日（水）15時から第2会議室で説明会を開催いたします。説明会に参加できない方は、後日配布する操作マニュアルをご確認ください。
+また、各自のアカウント情報は11月18日までにメールでお送りしますので、受け取り後に初回ログインとパスワード変更を必ず行ってください。
+ご不明な点がございましたら、総務部までお気軽にお問い合わせください。
+よろしくお願いいたします。`;
+
+  const src = $('src');
+  let limit = store.get('limit', '100');
+  let keep = store.get('keep', []);
+  if (!Array.isArray(keep)) keep = [];
+  src.value = store.get('text', '');
+  $('custom').value = store.get('custom', 150);
+  $('vert').checked = !!store.get('vert', false);
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+  function updateCount() {
+    $('count').textContent = S.length(src.value).toLocaleString('ja-JP') + '字';
+    store.set('text', src.value);
+    renderKeep();
+  }
+
+  function renderLimits() {
+    for (const b of $('limits').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === limit));
+    $('customBox').classList.toggle('on', limit === 'custom');
+  }
+  function maxChars() {
+    if (limit === 'custom') return Math.max(10, Math.min(5000, parseInt($('custom').value, 10) || 100));
+    return parseInt(limit, 10);
+  }
+
+  function renderKeep() {
+    $('keepN').textContent = `（${keep.length}件）`;
+    const text = src.value;
+    $('chips').innerHTML = keep.map((k, i) => {
+      const miss = text.trim() && !text.includes(k);
+      return `<li class="${miss ? 'miss' : ''}" title="${miss ? '本文に見つかりません' : ''}">${esc(k)}${miss ? '（本文になし）' : ''}<button type="button" data-i="${i}" aria-label="${esc(k)}を削除">×</button></li>`;
+    }).join('');
+  }
+
+  function setOut(id, text, emptyText) {
+    const el = $(id);
+    el.textContent = text || emptyText;
+    el.classList.toggle('empty', !text);
+    document.querySelector(`.copy[data-t="${id}"]`).disabled = !text;
+  }
+
+  function run() {
+    const text = src.value.trim();
+    $('msg').textContent = '';
+    if (!text) { $('msg').textContent = '要約したい文章を入力してください。'; src.focus(); return; }
+    const max = maxChars();
+    const sum = S.summarize(text, max, keep);
+    const subj = S.subject(text);
+    setOut('summary', sum, 'ここに要約が表示されます。');
+    setOut('subject', subj, 'ここにメール件名が表示されます。');
+    const n = S.length(sum);
+    const missing = keep.filter((k) => text.includes(k) && !sum.includes(k));
+    $('sumMeta').textContent = sum ? `${n}字 / 上限${max}字` + (S.length(text) <= max ? '（元の文章が上限以内のため、ほぼそのまま表示しています）' : '') + (missing.length ? `　※字数内に収まらず省略：${missing.join('、')}` : '') : '';
+  }
+
+  // ===== 画像・PDFの読み取り =====
+  const prog = $('prog');
+  function progress(ratio, text) {
+    prog.classList.add('on');
+    prog.querySelector('i').style.width = Math.round(ratio * 100) + '%';
+    prog.querySelector('p').textContent = text;
+  }
+  function done(text) {
+    progress(1, text);
+    setTimeout(() => prog.classList.remove('on'), 4000);
+  }
+
+  let worker = null, workerLang = '', stepLabel = '';
+  async function getWorker(lang) {
+    if (worker && workerLang === lang) return worker;
+    if (worker) { await worker.terminate(); worker = null; }
+    progress(0.02, '文字認識の準備中（初回は数十秒かかることがあります）…');
+    worker = await Tesseract.createWorker(lang, 1, {
+      workerPath: LIB.tessWorker,
+      corePath: LIB.tessCore,
+      langPath: LIB.tessLang.replace('LANG', lang),
+      cacheMethod: 'none',
+      gzip: true,
+      logger: (m) => {
+        if (m.status === 'recognizing text') progress(m.progress, `${stepLabel}文字を読み取り中… ${Math.round(m.progress * 100)}%`);
+        else if (m.status) progress(Math.max(0.02, m.progress * 0.3), '文字認識の準備中…');
+      },
+    });
+    workerLang = lang;
+    return worker;
+  }
+
+  async function ocr(img) {
+    const lang = $('vert').checked ? 'jpn_vert' : 'jpn';
+    const w = await getWorker(lang);
+    await w.setParameters({ tessedit_pageseg_mode: lang === 'jpn_vert' ? '5' : '3' });
+    const { data } = await w.recognize(img);
+    return S.cleanOcr(data.text);
+  }
+
+  async function readPdf(file) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = LIB.pdfWorker;
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), cMapUrl: LIB.pdfCmaps, cMapPacked: true, standardFontDataUrl: LIB.pdfFonts }).promise;
+    const parts = [];
+    for (let p = 1; p <= pdf.numPages; p++) {
+      stepLabel = `${file.name}（${p}/${pdf.numPages}ページ）：`;
+      progress((p - 1) / pdf.numPages, stepLabel + 'テキストを取り出し中…');
+      const page = await pdf.getPage(p);
+      const tc = await page.getTextContent();
+      let t = '';
+      for (const it of tc.items) { t += it.str; if (it.hasEOL) t += '\n'; }
+      t = S.cleanOcr(t);
+      if (t.replace(/\s/g, '').length < 20) {
+        // 文字情報がないページ（スキャン）は画像として読み取る
+        const vp = page.getViewport({ scale: 2.2 });
+        const c = document.createElement('canvas');
+        c.width = vp.width; c.height = vp.height;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        t = await ocr(c);
+      }
+      parts.push(t);
+    }
+    return parts.join('\n\n');
+  }
+
+  let busy = false;
+  async function handleFiles(files) {
+    if (busy || !files.length) return;
+    busy = true;
+    $('pick').disabled = true;
+    $('msg').textContent = '';
+    let added = 0;
+    try {
+      for (const f of files) {
+        stepLabel = `${f.name}：`;
+        let text = '';
+        if (typeof Tesseract === 'undefined' || typeof pdfjsLib === 'undefined') throw new Error('読み取り用ライブラリを読み込めませんでした（Failed to load）');
+        if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) text = await readPdf(f);
+        else if (/^image\/(png|jpe?g|webp)$/.test(f.type)) text = await ocr(f);
+        else { $('msg').textContent = `${f.name} は対応していない形式です（PNG・JPEG・WebP・PDF）。`; continue; }
+        if (text.trim()) {
+          src.value = (src.value.trim() ? src.value.replace(/\s+$/, '') + '\n\n' : '') + text.trim();
+          added += S.length(text);
+        }
+      }
+      updateCount();
+      done(added ? `読み取りが完了しました（${added.toLocaleString('ja-JP')}字を追加）。内容を確認してから要約してください。` : '文字を読み取れませんでした。');
+    } catch (e) {
+      console.error(e);
+      prog.classList.remove('on');
+      if (worker) { try { await worker.terminate(); } catch (_) {} worker = null; workerLang = ''; }
+      const m = String(e && e.message ? e.message : e);
+      $('msg').textContent = /fetch|network|load|import|NetworkError|Failed/i.test(m)
+        ? '読み取り用のデータを取得できませんでした。ネットワーク接続を確認してください。この画面の表示環境で外部データの取得が制限されている場合は、GitHub版をお使いください。（' + m + '）'
+        : '読み取りに失敗しました：' + m;
+    } finally {
+      busy = false;
+      $('pick').disabled = false;
+      $('file').value = '';
+    }
+  }
+
+  // ===== イベント =====
+  src.addEventListener('input', updateCount);
+  $('sample').addEventListener('click', () => { src.value = SAMPLE; updateCount(); src.focus(); });
+  $('clear').addEventListener('click', () => {
+    src.value = ''; updateCount();
+    setOut('summary', '', 'ここに要約が表示されます。');
+    setOut('subject', '', 'ここにメール件名が表示されます。');
+    $('sumMeta').textContent = ''; $('msg').textContent = '';
+    src.focus();
+  });
+  $('limits').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    limit = b.dataset.v; store.set('limit', limit); renderLimits();
+    if (limit === 'custom') $('custom').focus();
+  });
+  $('custom').addEventListener('input', () => store.set('custom', $('custom').value));
+  $('vert').addEventListener('change', () => store.set('vert', $('vert').checked));
+  $('keepForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('keepIn').value.trim();
+    if (v && !keep.includes(v)) { keep.push(v); store.set('keep', keep); }
+    $('keepIn').value = ''; renderKeep();
+  });
+  $('chips').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    keep.splice(+b.dataset.i, 1); store.set('keep', keep); renderKeep();
+  });
+  $('go').addEventListener('click', run);
+  src.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) run(); });
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const t = $(b.dataset.t).textContent;
+      try { await navigator.clipboard.writeText(t); b.textContent = 'コピーしました'; }
+      catch (e) {
+        const r = document.createRange(); r.selectNodeContents($(b.dataset.t));
+        const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+        b.textContent = '選択しました';
+      }
+      setTimeout(() => { b.textContent = 'コピー'; }, 1600);
+    });
+  }
+  $('pick').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', () => handleFiles([...$('file').files]));
+  const drop = $('drop');
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); handleFiles([...e.dataTransfer.files]); });
+
+  if (keep.length) $('keepBox').open = true;
+  renderLimits();
+  updateCount();
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "text-summarizer-ja",
+  "version": "1.0.0",
+  "private": true,
+  "description": "長文を指定した文字数に要約し、メール件名を作成するブラウザ用ツール",
+  "scripts": { "test": "node --test" },
+  "license": "MIT"
+}
